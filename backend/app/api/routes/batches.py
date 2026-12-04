@@ -322,7 +322,7 @@ async def bulk_upload_students(
     batch = await _managed_batch(db, principal, batch_id)
     content = await file.read()
     try:
-        parsed = parse_student_sheet(content)
+        parsed, columns = parse_student_sheet(content)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
@@ -374,6 +374,7 @@ async def bulk_upload_students(
         already_enrolled=tally[AddOutcome.ALREADY_ENROLLED],
         errors=errors,
         credentials=credentials,
+        columns=columns,
     )
 
 

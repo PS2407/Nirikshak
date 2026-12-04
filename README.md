@@ -3,7 +3,7 @@
 A learning and exam integrity platform for CDAC Mumbai's PGCP courses: classes, assessments, exam monitoring,
 automatic evaluation, and checks for copied or AI-generated work.
 
-**Current version: v0.1.0 — Phase 1 (Foundation).** See [CHANGELOG.md](CHANGELOG.md).
+**Current version: v0.1.1 — Phase 1 (Foundation).** See [CHANGELOG.md](CHANGELOG.md).
 
 ## Roles
 
@@ -39,6 +39,22 @@ docker compose exec backend python -m app.cli seed-catalogue   # adds CDAC Mumba
 
 Open http://localhost:3000 and sign in with `OWNER_EMAIL` / `OWNER_PASSWORD` from `.env`.
 After the first sign-in, remove `OWNER_PASSWORD` from `.env`.
+
+`JWT_SECRET` must be at least 32 characters and `OWNER_PASSWORD` at least 8, with letters and numbers.
+
+To update to a newer version later:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+### Uploading students from Excel
+
+The sheet needs columns for the PRN, the student's name and email; a phone column is optional. Headings are
+matched by their words, so CDAC's usual headings ("Student PRN", "Student Name", "Contact Number",
+"Student Email Address …") work as they are. When there are two email columns, the institute email is used
+rather than a personal one. Only the first sheet of the workbook is read.
 
 Creating an owner without putting a password in `.env`:
 

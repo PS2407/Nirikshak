@@ -87,7 +87,46 @@ async def test_header_aliases_and_missing_columns(world):
     assert r.status_code == 200 and r.json()["created"] == 1
     r = await upload(world["lead"], batch, sheet([("A", "a@s.example.com")], header=("Name", "Email")))
     assert r.status_code == 422
-    assert "PRN" in r.json()["detail"]
+    detail = r.json()["detail"]
+    assert "PRN" in detail and "'Name'" in detail  # says what is missing and what was found
+
+
+async def test_cdac_style_sheet(world):
+    """The layout CDAC uses: serial numbers, an institute and a personal email, an empty extra column."""
+    header = (
+        "Sr. No.",
+        "Student PRN",
+        "Student Name",
+        "Contact Number",
+        "Student Email Address (cmaug26 one)",
+        "Student Personal Email ID",
+        "Column 1",
+    )
+    rows = [
+        (1, 260840320001, "Test Student One", 9800000011, "one.test.cmaug26@example.com", "one.home@example.com", None),
+        (2, 260840320002, "Test Student Two", 9800000012, "two.test.cmaug26@example.com", "two.home@example.com", None),
+    ]
+    r = await upload(world["lead"], world["ac_batch"]["id"], sheet(rows, header=header), dry_run=True)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["created"] == 2 and body["errors"] == []
+    assert body["columns"] == {
+        "prn": "Student PRN",
+        "full_name": "Student Name",
+        "email": "Student Email Address (cmaug26 one)",  # institute email, not the personal one
+        "phone": "Contact Number",
+    }
+
+
+async def test_parent_columns_ignored(world):
+    header = ("PRN", "Father Name", "Student Name", "Parent Contact", "Mobile", "Email")
+    rows = [("260840320003", "Parent", "Real Student", "9811111111", "9822222222", "s3@example.com")]
+    body = (await upload(world["lead"], world["ac_batch"]["id"], sheet(rows, header=header))).json()
+    assert body["columns"]["full_name"] == "Student Name"
+    assert body["columns"]["phone"] == "Mobile"
+    students = (await world["lead"].get(f"/api/batches/{world['ac_batch']['id']}/students")).json()
+    new = next(s for s in students if s["prn"] == "260840320003")
+    assert new["full_name"] == "Real Student" and new["phone"] == "9822222222"
 
 
 async def test_not_an_excel_file(world):

@@ -23,6 +23,8 @@ function downloadCredentials(batch: BatchDetail, result: BulkUploadResult) {
   URL.revokeObjectURL(url);
 }
 
+const FIELD_NAMES = { prn: "PRN", full_name: "Full name", email: "Email", phone: "Phone" } as const;
+
 function Summary({ result }: { result: BulkUploadResult }) {
   const items = [
     { label: result.dry_run ? "Will be created" : "Created", value: result.created },
@@ -30,8 +32,21 @@ function Summary({ result }: { result: BulkUploadResult }) {
     { label: "Already in this batch", value: result.already_enrolled },
     { label: "Rows with problems", value: result.errors.length },
   ];
+  const columns = (Object.keys(FIELD_NAMES) as (keyof typeof FIELD_NAMES)[]).filter((f) => result.columns?.[f]);
   return (
     <div className="space-y-3">
+      {columns.length > 0 && (
+        <div className="text-sm text-slate-700">
+          <p className="mb-1 font-medium text-slate-800">Columns used from your sheet:</p>
+          <ul className="grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+            {columns.map((f) => (
+              <li key={f}>
+                <span className="text-slate-500">{FIELD_NAMES[f]}:</span> {result.columns[f]}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <dl className="grid grid-cols-2 gap-2">
         {items.map((i) => (
           <div key={i.label} className="rounded-md bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
@@ -122,8 +137,9 @@ export function BulkUpload({ batch, onClose, onDone }: { batch: BatchDetail; onC
       ) : (
         <>
           <p className="text-sm text-slate-700">
-            Upload an Excel (.xlsx) sheet with the columns <strong>PRN</strong>, <strong>Full Name</strong>, <strong>Email</strong> and
-            optionally <strong>Phone</strong>. The file is checked first, then you confirm.
+            Upload an Excel (.xlsx) sheet with columns for <strong>PRN</strong>, <strong>name</strong>, <strong>email</strong> and
+            optionally <strong>phone</strong>. Headings like &ldquo;Student PRN&rdquo; or &ldquo;Contact Number&rdquo; work too; when there are
+            two email columns, the institute email is used rather than a personal one. The file is checked first, then you confirm.
           </p>
           <a href="/api/students/template.xlsx" className="inline-block text-sm text-brand-800 hover:underline">
             Download the template

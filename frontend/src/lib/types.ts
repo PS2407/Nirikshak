@@ -133,6 +133,7 @@ export interface BulkUploadResult {
   already_enrolled: number;
   errors: { row: number; message: string }[];
   credentials: { prn: string; full_name: string; email: string; temporary_password: string }[];
+  columns: Partial<Record<"prn" | "full_name" | "email" | "phone", string>>;
 }
 
 export interface Dashboard {

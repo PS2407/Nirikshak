@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.security import hash_password, validate_password
+from app.core.security import PasswordPolicyError, hash_password, validate_password
 from app.models import Centre, Course, Role, RoleAssignment, User
 
 log = logging.getLogger("nirikshak.bootstrap")
@@ -52,7 +52,13 @@ async def bootstrap_owner_from_env(db: AsyncSession) -> None:
             "No owner account exists. Set OWNER_EMAIL and OWNER_PASSWORD, or run: python -m app.cli create-owner"
         )
         return
-    await create_owner(db, settings.owner_email, settings.owner_password, settings.owner_name)
+    try:
+        await create_owner(db, settings.owner_email, settings.owner_password, settings.owner_name)
+    except (PasswordPolicyError, ValueError) as exc:
+        # Keep the server running; the owner can be created once the setting is fixed.
+        await db.rollback()
+        log.error("Owner account NOT created: %s. Fix OWNER_PASSWORD in .env and restart the backend.", exc)
+        return
     log.info("Created owner account %s", settings.owner_email)
 
 

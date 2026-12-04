@@ -274,3 +274,6 @@ class BulkUploadResult(BaseModel):
     already_enrolled: int
     errors: list[BulkRowError]
     credentials: list[BulkCredential]
+    columns: dict[str, str] = Field(
+        default_factory=dict, description="Which column of the sheet was used for each field"
+    )

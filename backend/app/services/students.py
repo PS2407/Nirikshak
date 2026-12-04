@@ -20,13 +20,24 @@ from app.services.accounts import new_user, normalise_email
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 1000
 
-HEADER_ALIASES = {
-    "prn": {"prn", "prn no", "prn number", "registration no", "registration number", "roll no", "roll number"},
-    "full_name": {"full name", "name", "student name"},
-    "email": {"email", "email id", "email address", "e-mail"},
-    "phone": {"phone", "phone no", "mobile", "mobile no", "mobile number", "contact"},
-}
 TEMPLATE_HEADERS = ["PRN", "Full Name", "Email", "Phone"]
+FIELD_LABELS = {"prn": "PRN", "full_name": "Full Name", "email": "Email", "phone": "Phone"}
+
+# Words that identify each column, so sheets with headers like "Student PRN" or
+# "Student Email Address (cmaug26 one)" work without renaming. Checked in this order.
+_FIELD_WORDS = [
+    (
+        "prn",
+        ("prn", "roll no", "roll number", "registration no", "registration number", "enrolment no", "enrollment no"),
+    ),
+    ("email", ("email", "e-mail", "mail id")),
+    ("phone", ("phone", "mobile", "contact")),
+    ("full_name", ("name",)),
+]
+# Columns about someone else (a parent's name or phone) are never used.
+_OTHER_PERSON_WORDS = ("father", "mother", "parent", "guardian", "spouse")
+# When a sheet has several email columns, the institute address is preferred over these.
+_SECONDARY_EMAIL_WORDS = ("personal", "alternate", "alternative", "secondary")
 
 
 class AddOutcome(StrEnum):
@@ -116,8 +127,32 @@ class ParsedRow:
     error: str | None
 
 
-def parse_student_sheet(content: bytes) -> list[ParsedRow]:
-    """Read the first sheet. Raises ValueError for a file that cannot be used at all."""
+def match_columns(header: tuple | list) -> dict[str, tuple[int, str]]:
+    """Map each field to (column index, header text) by looking for identifying words."""
+    candidates: dict[str, list[tuple[int, str]]] = {}
+    for idx, value in enumerate(header):
+        name = _norm_header(value)
+        if not name or any(word in name for word in _OTHER_PERSON_WORDS):
+            continue
+        for field, words in _FIELD_WORDS:
+            if any(word in name for word in words):
+                candidates.setdefault(field, []).append((idx, str(value).strip()))
+                break
+    columns: dict[str, tuple[int, str]] = {}
+    for field, found in candidates.items():
+        if field == "email":
+            primary = [c for c in found if not any(w in _norm_header(c[1]) for w in _SECONDARY_EMAIL_WORDS)]
+            columns[field] = (primary or found)[0]
+        else:
+            columns[field] = found[0]
+    return columns
+
+
+def parse_student_sheet(content: bytes) -> tuple[list[ParsedRow], dict[str, str]]:
+    """Read the first sheet. Returns the rows and which header was used for each field.
+
+    Raises ValueError for a file that cannot be used at all.
+    """
     if len(content) > MAX_UPLOAD_BYTES:
         raise ValueError("File is larger than 2 MB")
     try:
@@ -130,16 +165,16 @@ def parse_student_sheet(content: bytes) -> list[ParsedRow]:
     if header is None:
         raise ValueError("The sheet is empty")
 
-    columns: dict[str, int] = {}
-    for idx, value in enumerate(header):
-        name = _norm_header(value)
-        for field, aliases in HEADER_ALIASES.items():
-            if name in aliases and field not in columns:
-                columns[field] = idx
-    missing = [f for f in ("prn", "full_name", "email") if f not in columns]
+    matched = match_columns(header)
+    missing = [f for f in ("prn", "full_name", "email") if f not in matched]
     if missing:
-        labels = {"prn": "PRN", "full_name": "Full Name", "email": "Email"}
-        raise ValueError("Missing column(s): " + ", ".join(labels[m] for m in missing))
+        found = ", ".join(f"'{str(h).strip()}'" for h in header if h not in (None, "")) or "none"
+        raise ValueError(
+            "Could not find a column for: "
+            + ", ".join(FIELD_LABELS[m] for m in missing)
+            + f". Columns in the sheet: {found}. Name the columns PRN, Full Name, Email and Phone."
+        )
+    columns = {field: idx for field, (idx, _) in matched.items()}
 
     parsed: list[ParsedRow] = []
     seen_prn: dict[str, int] = {}
@@ -187,7 +222,7 @@ def parse_student_sheet(content: bytes) -> list[ParsedRow]:
             )
         )
     wb.close()
-    return parsed
+    return parsed, {field: text for field, (_, text) in matched.items()}
 
 
 def template_workbook() -> bytes:

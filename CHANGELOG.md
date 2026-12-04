@@ -2,6 +2,20 @@
 
 Each phase of Nirikshak is released as a version and tagged in git (`v0.1.0`, `v0.2.0`, …).
 
+## v0.1.1 — Setup and upload fixes (2026-12-04)
+
+### Fixed
+- **Excel upload works with CDAC's own sheets.** Columns are recognised by their words, so headings like
+  "Student PRN", "Student Name", "Contact Number" and "Student Email Address (cmaug26 one)" work without
+  renaming. With two email columns, the institute email is used rather than the personal one; columns about
+  a parent or guardian are ignored. The check shows which columns were used, and a missing column lists the
+  headings that were found.
+- **Database passwords may contain any character.** The backend now receives the database settings as
+  separate parts, so `@`, `#` or `/` in `POSTGRES_PASSWORD` no longer break the connection.
+- **A weak `OWNER_PASSWORD` no longer stops the backend.** It logs a clear error and keeps running.
+- **Clearer startup error** when `JWT_SECRET` is too short (it states the current length).
+- The backend gets 60 seconds to start (migrations) before Docker marks it unhealthy.
+
 ## v0.1.0 — Phase 1: Foundation (2026-12-03)
 
 ### Added

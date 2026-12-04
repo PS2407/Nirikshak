@@ -16,8 +16,9 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    url = get_settings().sqlalchemy_url
     context.configure(
-        url=get_settings().database_url,
+        url=url if isinstance(url, str) else url.render_as_string(hide_password=False),
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
@@ -33,7 +34,7 @@ def _run(connection) -> None:  # noqa: ANN001
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(get_settings().database_url)
+    engine = create_async_engine(get_settings().sqlalchemy_url)
     async with engine.connect() as connection:
         await connection.run_sync(_run)
     await engine.dispose()

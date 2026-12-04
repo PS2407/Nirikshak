@@ -34,7 +34,11 @@ services:
         condition: service_healthy
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-nirikshak}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nirikshak}
+      # Passed as separate parts so the password may contain any character.
+      POSTGRES_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER:-nirikshak}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-nirikshak}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:3000}
@@ -46,6 +50,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 60s  # time for migrations on first start
 
   frontend:
     build:
